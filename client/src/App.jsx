@@ -26,15 +26,25 @@ function App() {
         "http://localhost:3001/extract",
         formData
       );
+
       console.log(response.data);
+
       setGrades(response.data.courses);
+
       setMessage("Completed.");
+
       setTimeout(() => {
         setMessage("");
       }, 3000);
+
     } catch (error) {
-      console.error(error);
-      setMessage("Error,Please try again.");
+      console.error("Full error:", error);
+      console.error("Backend response:", error.response?.data);
+
+      setMessage(
+        error.response?.data?.error || "Error, Please try again."
+      );
+
     } finally {
       setLoading(false);
     }
@@ -42,8 +52,12 @@ function App() {
 
   return (
     <div className="container">
-      <h1><span style={{ color: '#F7C948' }}>Bobby </span>Advisor
-      <br />Grade Reader</h1>
+      <h1>
+        <span style={{ color: "#F7C948" }}>Bobby </span>
+        Advisor
+        <br />
+        Grade Reader
+      </h1>
 
       <p>Upload Your AU Spark Grade lists.</p>
 
@@ -81,7 +95,10 @@ function App() {
           <tbody>
             {grades.map((item, index) => (
               <tr key={index}>
-                <td>{item.Semester} {item.course_code} {item.course_name} ({item.credits} Credits)</td>
+                <td>
+                  {item.Semester} {item.course_code}{" "}
+                  {item.course_name} ({item.credits} Credits)
+                </td>
                 <td>{item.grade}</td>
               </tr>
             ))}

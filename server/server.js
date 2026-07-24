@@ -4,11 +4,14 @@ import dotenv from "dotenv";
 import multer from "multer";
 import fs from "fs";
 import { GoogleGenAI } from "@google/genai";
+import supabase from "./supabase.js";
 
 dotenv.config();
 
 const app = express();
+
 app.use(cors());
+app.use(express.json());
 
 const upload = multer({
   dest: "uploads/"
@@ -24,6 +27,12 @@ app.get("/", (req, res) => {
 
 app.post("/extract", upload.single("image"), async (req, res) => {
   try {
+    if (!req.file) {
+      return res.status(400).json({
+        error: "No image uploaded"
+      });
+    }
+
     const imageBuffer = fs.readFileSync(req.file.path);
     const base64 = imageBuffer.toString("base64");
 
@@ -67,7 +76,7 @@ Example:
  Unknown --> 2/2025 GE2102 HUMAN HERITAGE AND GLOBALIZATION (3 Credits)
  Known 1/2025 BG14035 PROFESSIONAL ETHICS SEMINAR V (0 Credits
  Unknown -->2/2024 CSX3002 OBJECT-ORIENTED CONCEPTS AND PROGRAMMING (3 Credits)`
- },
+            },
             {
               inlineData: {
                 mimeType: req.file.mimetype,
@@ -79,15 +88,50 @@ Example:
       ]
     });
 
-    fs.unlinkSync(req.file.path);
-    res.json(JSON.parse(response.text));
+    const result = JSON.parse(response.text);
+
+    const { data, error } = await supabase
+      .from("grades")
+      .insert(result.courses)
+      .select();
+
+    if (error) {
+      throw new Error(error.message);
+    }
+
+    if (fs.existsSync(req.file.path)) {
+      fs.unlinkSync(req.file.path);
+    }
+
+    res.json({
+      courses: data
+    });
+
   } catch (error) {
     console.error(error);
-    if (req.file && fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
+
+    if (req.file && fs.existsSync(req.file.path)) {
+      fs.unlinkSync(req.file.path);
+    }
+
     res.status(500).json({
       error: error.message
     });
   }
+});
+
+app.get("/grades", async (req, res) => {
+  const { data, error } = await supabase
+    .from("grades")
+    .select("*");
+
+  if (error) {
+    return res.status(500).json({
+      error: error.message
+    });
+  }
+
+  res.json(data);
 });
 
 app.listen(3001, () => {
